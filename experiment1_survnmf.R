@@ -2,10 +2,11 @@ library(data.table)
 library(batchtools)
 
 devtools::install_local("../SurvNMF")
+devtools::install_local("../benchbatch")
 
 # packages and source: loaded in this session and on every worker (functions
 # defined in this script's global environment are not sent to the workers)
-reg = makeExperimentRegistry(file.dir="registries/experiment1_20261212", seed=1,
+reg = makeExperimentRegistry(file.dir="registries/experiment1_20261213", seed=1,
     packages=c("data.table", "SurvNMF"), source=c("utils.R", "metrics.R"))
 
 clearRegistry()
@@ -58,17 +59,14 @@ hals_cox_wrapper = function(
             center=center, scale=scale, scale_frob=scale_frob
         )
     } else fit = fit0
-
     # Without the survival term (c2 = 0), beta = 0: the metrics then use the
     # coefficients of a Cox model fitted afterwards on the training W
     beta_posthoc = c2 <= 0
     beta_eval = if (beta_posthoc) cox_on_W(fit$W, instance$train$y) else fit$beta
-
     pred = predict(fit, instance$test$X)
     pred$eta = as.numeric(pred$W %*% beta_eval)
     eval = evaluate_fit(fit, instance, beta=beta_eval)
     eval$metrics[, beta_posthoc := beta_posthoc]
-
     return(list(data=instance, W=fit$W, H=fit$H, beta=fit$beta,
                 beta_eval=beta_eval, beta_posthoc=beta_posthoc,
                 pred=pred, metrics=eval$metrics, brier=eval$brier, fit=fit))
@@ -78,7 +76,7 @@ addAlgorithm(name="hals_cox", fun=hals_cox_wrapper)
 pdes = list(
     problem1=CJ(
         n=100,
-        p_ratio=c(1e-1, 1, 10),
+        p_ratio=c(1e-1, 1),
         k_tot=5,
         k_star=c(3),
         snr=c(1e-3, 1e-2, 1e-1, 1),
@@ -88,50 +86,25 @@ pdes = list(
         empirical=TRUE,
         w_mean=2,
         h_mean=2,
-        idd_noise=0)
+        idd_noise=0.1)
 )
 
 ades = list(
     hals_cox=CJ(
-        k=c(3, 5),
+        k=c(3),
         eta=c(0, 0.2, 0.5, 0.8),
-        alpha1=c(0, 0.2, 0.5),
+        alpha1=c(0),
         lambda1=c(pracma::logspace(-2, 0, n=20)),
-        alpha2=c(0, 0.2, 0.5),
+        alpha2=c(0),
         lambda2=c(pracma::logspace(-2, 0, n=20)),
         seed=42,
         maxiter=2000,
         tol=1e-08,
-        n_inits=100
+        n_inits=10
     )
 )
-addExperiments(pdes, ades, repls=20)
+addExperiments(pdes, ades, repls=5)
 
 tab = unwrap(getJobPars())
 
 test1 = testJob(360)
-
-test1 = testJob(3601)
-
-test1 = testJob(41)
-
-test2 = testJob(1800)
-
-test2 = testJob(5276)
-
-plot(test1$nmf$crit$crit[-1], log="xy")
-
-any(diff(test2$crit)>0)
-which(diff(test2$crit)>0)
-
-library(benchbatch)
-resources = list(
-    walltime=60*60*24,
-    ntasks=400,
-    mem="10G",
-    log="logs",
-    partition="normal")
-benchbatch::run(reg, cluster="pegasus", resources=resources, resubmit_not_finished=T,
-    resubmit_errors=F)
-
-getStatus()
