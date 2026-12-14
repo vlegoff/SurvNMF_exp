@@ -13,6 +13,8 @@ clearRegistry()
 # PCA model: X = W diag(sigma) H + E (W centered, so w_mean has no effect)
 problem1 = function(data, job, n, p_ratio, k_tot, k_star, snr, pcens, maxt,
     train_split, empirical=FALSE, w_mean=2, h_mean=2, idd_noise=0) {
+    # Problem parameters: all the arguments but data and job
+    params = mget(setdiff(names(formals(sys.function())), c("data", "job")))
     data = simulate_data_pca(
         n=n,
         p_ratio=p_ratio,
@@ -29,6 +31,7 @@ problem1 = function(data, job, n, p_ratio, k_tot, k_star, snr, pcens, maxt,
         empirical=empirical,
         lambda=4, nu=5
     )
+    list(data=data, params=params)
 }
 addProblem(name="problem1", data=NULL, fun=problem1, seed=42)
 
@@ -37,6 +40,9 @@ pca_cox_wrapper = function(
     maxiter=2000, n_inits=10, tol=1e-06,
     center=TRUE, scale=FALSE, scale_frob=FALSE
 ) {
+    # instance: simulated data and problem parameters (see problem1)
+    problem_params = instance$params
+    instance = instance$data
     c1 = 1-eta
     c2 = eta
     # Without the survival term, the optimum of SurvPCA is the truncated SVD
@@ -63,14 +69,10 @@ pca_cox_wrapper = function(
     beta_posthoc = c2 <= 0
     beta_eval = if (beta_posthoc) cox_on_W(fit$W, instance$train$y) else fit$beta
 
-    pred = predict(fit, instance$test$X)
-    pred$eta = as.numeric(pred$W %*% beta_eval)
     eval = evaluate_fit(fit, instance, beta=beta_eval)
     eval$metrics[, beta_posthoc := beta_posthoc]
 
-    return(list(data=instance, W=fit$W, H=fit$H, sigma=fit$sigma,
-                beta=fit$beta, beta_eval=beta_eval, beta_posthoc=beta_posthoc,
-                pred=pred, metrics=eval$metrics, brier=eval$brier, fit=fit))
+    return(list(metrics=eval$metrics, params=problem_params))
 }
 addAlgorithm(name="pca_cox", fun=pca_cox_wrapper)
 
@@ -124,7 +126,7 @@ tab = unwrap(getJobPars())
 
 test1 = testJob(1)
 
-plot(test1$fit$crit$crit[-1], log="xy")
+test1$metrics
 
 library(benchbatch)
 resources = list(

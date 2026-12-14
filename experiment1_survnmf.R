@@ -12,6 +12,8 @@ reg = makeExperimentRegistry(file.dir="registries/experiment1_20261213", seed=1,
 clearRegistry()
 problem1 = function(data, job, n, p_ratio, k_tot, k_star, snr, pcens, maxt,
     train_split, empirical=FALSE, w_mean=2, h_mean=2, idd_noise=0) {
+    # Problem parameters: all the arguments but data and job
+    params = mget(setdiff(names(formals(sys.function())), c("data", "job")))
     data = simulate_data_hals(
         n=n,
         p_ratio=p_ratio,
@@ -27,6 +29,7 @@ problem1 = function(data, job, n, p_ratio, k_tot, k_star, snr, pcens, maxt,
         empirical=empirical,
         lambda=4, nu=5
     )
+    list(data=data, params=params)
 }
 addProblem(name="problem1", data=NULL, fun=problem1, seed=42)
 
@@ -35,6 +38,9 @@ hals_cox_wrapper = function(
     maxiter=2000, n_inits=10, tol=1e-06,
     center=FALSE, scale=FALSE, scale_frob=FALSE
 ) {
+    # instance: simulated data and problem parameters (see problem1)
+    problem_params = instance$params
+    instance = instance$data
     c1 = 1-eta
     c2 = eta
     fit0 = SurvNMF(
@@ -63,13 +69,9 @@ hals_cox_wrapper = function(
     # coefficients of a Cox model fitted afterwards on the training W
     beta_posthoc = c2 <= 0
     beta_eval = if (beta_posthoc) cox_on_W(fit$W, instance$train$y) else fit$beta
-    pred = predict(fit, instance$test$X)
-    pred$eta = as.numeric(pred$W %*% beta_eval)
     eval = evaluate_fit(fit, instance, beta=beta_eval)
     eval$metrics[, beta_posthoc := beta_posthoc]
-    return(list(data=instance, W=fit$W, H=fit$H, beta=fit$beta,
-                beta_eval=beta_eval, beta_posthoc=beta_posthoc,
-                pred=pred, metrics=eval$metrics, brier=eval$brier, fit=fit))
+    return(list(metrics=eval$metrics, params=problem_params))
 }
 addAlgorithm(name="hals_cox", fun=hals_cox_wrapper)
 
