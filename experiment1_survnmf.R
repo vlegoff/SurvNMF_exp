@@ -48,7 +48,7 @@ hals_cox_wrapper = function(
     if (eta!=0) {
         lambda_max = estimate_lambda_max(fit0$W, instance$train$y,
                                          instance$train$X, fit0$H)
-        lambda1 = lambda1*(c2/nrow(instance$train$X))*lambda_max$beta/max(alpha1, 1e-03)
+        lambda1 = lambda1*c2*lambda_max$beta/max(alpha1, 1e-03)
         lambda2 = lambda2*c1*lambda_max$W/max(alpha2, 1e-03)
         fit = SurvNMF(
             instance$train$X, instance$train$y, k=k, c1=c1, c2=c2,
@@ -89,18 +89,34 @@ pdes = list(
         idd_noise=0.1)
 )
 
+# eta = 0: unpenalised fit without the survival term, where alpha1, lambda1,
+# alpha2 and lambda2 have no effect, hence a single job per k
 ades = list(
-    hals_cox=CJ(
-        k=c(3),
-        eta=c(0, 0.2, 0.5, 0.8),
-        alpha1=c(0),
-        lambda1=c(pracma::logspace(-2, 0, n=20)),
-        alpha2=c(0),
-        lambda2=c(pracma::logspace(-2, 0, n=20)),
-        seed=42,
-        maxiter=2000,
-        tol=1e-08,
-        n_inits=10
+    hals_cox=rbind(
+        CJ(
+            k=c(3),
+            eta=c(0.2, 0.5, 0.8),
+            alpha1=c(0),
+            lambda1=c(pracma::logspace(-2, 0, n=20)),
+            alpha2=c(0),
+            lambda2=c(pracma::logspace(-2, 0, n=20)),
+            seed=42,
+            maxiter=2000,
+            tol=1e-08,
+            n_inits=10
+        ),
+        CJ(
+            k=c(3),
+            eta=0,
+            alpha1=0,
+            lambda1=0,
+            alpha2=0,
+            lambda2=0,
+            seed=42,
+            maxiter=2000,
+            tol=1e-08,
+            n_inits=10
+        )
     )
 )
 addExperiments(pdes, ades, repls=5)

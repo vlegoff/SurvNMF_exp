@@ -16,3 +16,23 @@ estimate_lambda_max = function(W, y, X, H) {
     lambda_max_W = max(X%*%t(H))
     return(list(beta=lambda_max_beta, W=lambda_max_W))
 }
+
+# Truncated SVD of X, as a SurvPCA fit without the survival term (c2 = 0, for
+# which it is the optimum of SurvPCA): X ~ W diag(sigma) H, with the same
+# scaling of X as SurvPCA, so that predict.SurvPCA applies to it. beta = 0.
+svd_pca = function(X, y, k, center=TRUE, scale=TRUE, scale_frob=FALSE) {
+    X = scale(X, center=center, scale=scale)
+    scaling = list(
+        centers=attr(X, "scaled:center"),
+        sds=attr(X, "scaled:scale"),
+        normX=if (scale_frob) norm(X, "F") else NULL
+    )
+    if (scale_frob) X = X/scaling$normX
+    s = svd(X, nu=k, nv=k)
+    structure(list(
+        W=s$u, H=t(s$v), sigma=s$d[1:k], beta=rep(0, k),
+        params=list(k=k, c1=1, c2=0, center=center, scale=scale,
+                    scale_frob=scale_frob),
+        scaling=scaling, y=list(y=y)
+    ), class="SurvPCA")
+}
