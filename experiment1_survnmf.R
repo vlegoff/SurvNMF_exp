@@ -38,6 +38,9 @@ hals_cox_wrapper = function(
     maxiter=2000, n_inits=10, tol=1e-06,
     center=FALSE, scale=FALSE, scale_frob=FALSE
 ) {
+    # Algorithm parameters, as given (before the rescaling of the lambdas)
+    algo_params = mget(setdiff(names(formals(sys.function())),
+                                c("data", "job", "instance")))
     # instance: simulated data and problem parameters (see problem1)
     problem_params = instance$params
     instance = instance$data
@@ -71,7 +74,8 @@ hals_cox_wrapper = function(
     beta_eval = if (beta_posthoc) cox_on_W(fit$W, instance$train$y) else fit$beta
     eval = evaluate_fit(fit, instance, beta=beta_eval)
     eval$metrics[, beta_posthoc := beta_posthoc]
-    return(list(metrics=eval$metrics, params=problem_params))
+    return(list(metrics=eval$metrics, params=problem_params,
+                algo_params=algo_params))
 }
 addAlgorithm(name="hals_cox", fun=hals_cox_wrapper)
 

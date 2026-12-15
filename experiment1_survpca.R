@@ -40,6 +40,9 @@ pca_cox_wrapper = function(
     maxiter=2000, n_inits=10, tol=1e-06,
     center=TRUE, scale=FALSE, scale_frob=FALSE
 ) {
+    # Algorithm parameters, as given (before the rescaling of lambda1)
+    algo_params = mget(setdiff(names(formals(sys.function())),
+                                c("data", "job", "instance")))
     # instance: simulated data and problem parameters (see problem1)
     problem_params = instance$params
     instance = instance$data
@@ -72,7 +75,8 @@ pca_cox_wrapper = function(
     eval = evaluate_fit(fit, instance, beta=beta_eval)
     eval$metrics[, beta_posthoc := beta_posthoc]
 
-    return(list(metrics=eval$metrics, params=problem_params))
+    return(list(metrics=eval$metrics, params=problem_params,
+                algo_params=algo_params))
 }
 addAlgorithm(name="pca_cox", fun=pca_cox_wrapper)
 
